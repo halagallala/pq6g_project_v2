@@ -16,7 +16,7 @@ import heapq
 import itertools
 import os
 import random
-from collections import defaultdict
+from collections import defaultdict, deque
 from typing import Any, Dict, Generator, List, Optional, Tuple
 
 import psutil
@@ -114,6 +114,8 @@ class Simulation:
         self.cnt: Dict[str, float] = defaultdict(float)
         self.devices: List[Device] = []
         self._seal_timer_on = False
+        self._ledger_q: deque = deque()          # lots arrivés au registre, traités un par un (FIFO)
+        self._ledger_busy = False
         self._rng_dev: Dict[str, random.Random] = {}
         self.hs_times: List[float] = []
 
@@ -294,6 +296,18 @@ class Simulation:
     def _ledger_pipeline(self, items):
         nbytes = 16 + sum(len(tx) + len(sig) + 8 for _, tx, sig in items)
         yield from self._wired(nbytes)
+        # Le registre traite les lots UN PAR UN, dans l'ordre d'arrivée (file FIFO). Sans cela, sous forte charge,
+        # deux lots pouvaient être vérifiés en même temps et s'entremêler : la transaction n+1 d'un capteur était
+        # admise avant la n, et la n était rejetée à tort comme « replay_nonce ».
+        self._ledger_q.append(items)
+        if self._ledger_busy:                   # un lot est déjà en cours : il traitera celui-ci ensuite
+            return
+        self._ledger_busy = True
+        while self._ledger_q:
+            yield from self._ledger_batch(self._ledger_q.popleft())
+        self._ledger_busy = False
+
+    def _ledger_batch(self, items):
         for rec, tx, sig in items:
             with Timer() as t:
                 ok, why = self.ledger.admit(tx, sig, rec)

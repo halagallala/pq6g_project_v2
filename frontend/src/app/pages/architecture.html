@@ -1,0 +1,296 @@
+<div class="page-head">
+  <span class="eyebrow">Architecture</span>
+  <h1>Du capteur à la blockchain : signature, chiffrement, vérification</h1>
+  <p>
+    Chaque mesure devient une transaction <b>signée</b> par le capteur, <b>chiffrée</b> vers l'edge, <b>pré-vérifiée</b> par l'edge,
+    puis <b>revérifiée</b> et scellée dans un bloc par le registre.
+  </p>
+</div>
+
+<div class="toolbar">
+  <div class="tabs">
+    <button [class.active]="sc() === 'A'" (click)="sc.set('A')"><i class="sc-dot sc-A"></i> A · classique</button>
+    <button [class.active]="sc() === 'B'" (click)="sc.set('B')"><i class="sc-dot sc-B"></i> B · PQ, edge relais</button>
+    <button [class.active]="sc() === 'C'" (click)="sc.set('C')"><i class="sc-dot sc-C"></i> C · PQ, edge assistant</button>
+  </div>
+  <button class="btn sm" (click)="toggleAnim($any(svg))">
+    {{ playing() ? '❚❚ Pause' : '▶ Animer' }}
+  </button>
+</div>
+
+<section class="card diagram">
+  <svg #svg viewBox="0 0 1200 640" role="img" aria-label="Schéma de l'architecture PQ-6G : capteurs, edge, registre blockchain">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#7f948a"/>
+      </marker>
+      <marker id="arr-g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#2f6b55"/>
+      </marker>
+      <marker id="arr-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M0,0 L10,5 L0,10 z" fill="#b23b3b"/>
+      </marker>
+      <pattern id="hazard" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="7" height="14" fill="#e08a3c"/><rect x="7" width="7" height="14" fill="#f6dcc2"/>
+      </pattern>
+      <linearGradient id="edgeG" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2a5a4a"/><stop offset="1" stop-color="#1f4237"/>
+      </linearGradient>
+      <filter id="sh" x="-10%" y="-10%" width="120%" height="130%">
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#17332b" flood-opacity=".12"/>
+      </filter>
+    </defs>
+
+    <!-- ================= ZONE CAPTEURS ================= -->
+    <g class="zone" [class.dim]="dim('sensor')" (click)="setFocus('sensor')">
+      <rect x="20" y="40" width="262" height="520" rx="18" class="zone-bg"/>
+      <rect x="20" y="40" width="262" height="10" rx="4" fill="url(#hazard)"/>
+      <text x="40" y="78" class="z-title">ZONE DE STOCKAGE</text>
+      <text x="40" y="96" class="z-sub">matières inflammables · capteurs T / H</text>
+      @for (s of sensors; track s.id; let i = $index) {
+        <g [attr.transform]="'translate(36,' + (110 + i * 110) + ')'" filter="url(#sh)">
+          <rect width="230" height="90" rx="12" class="sensor" [class.alert]="s.alert" [class.near]="s.near"/>
+          <!-- icône capteur : thermomètre + goutte -->
+          <circle cx="32" cy="45" r="22" [attr.fill]="s.alert ? '#fbeee0' : '#e6f2ea'"/>
+          <path d="M28 33 v13 a6 6 0 1 0 6 0 V33 a3 3 0 0 0 -6 0" fill="none" [attr.stroke]="s.alert ? '#c9722b' : '#2f6b55'" stroke-width="2"/>
+          <circle cx="31" cy="51" r="3" [attr.fill]="s.alert ? '#c9722b' : '#2f6b55'"/>
+          <path d="M42 38 q3 4 3 6 a3 3 0 0 1 -6 0 q0 -2 3 -6z" fill="#3d74b8" opacity=".8"/>
+          <text x="64" y="28" class="s-id">{{ s.id }}</text>
+          <text x="64" y="47" class="s-val" [class.hot]="s.alert">T {{ s.T }} °C · H {{ s.H }} %</text>
+          @if (s.alert) {
+            <rect x="64" y="56" width="72" height="18" rx="9" fill="#e08a3c"/>
+            <text x="100" y="69" text-anchor="middle" class="pill-t">⚠ ALERTE</text>
+          } @else if (s.near) {
+            <rect x="64" y="56" width="92" height="18" rx="9" fill="#fbf0d9"/>
+            <text x="110" y="69" text-anchor="middle" class="pill-t warn">proche du seuil</text>
+          } @else {
+            <rect x="64" y="56" width="70" height="18" rx="9" fill="#e6f2ea"/>
+            <text x="99" y="69" text-anchor="middle" class="pill-t ok">telemetry</text>
+          }
+          <!-- clé privée -->
+          <g transform="translate(196,58)">
+            <title>Clé privée {{ sigAlg() }} : ne quitte jamais le capteur</title>
+            <circle cx="6" cy="6" r="5" fill="none" stroke="#a85a1f" stroke-width="2"/>
+            <path d="M11 6 h12 M19 6 v5 M23 6 v4" stroke="#a85a1f" stroke-width="2" stroke-linecap="round"/>
+          </g>
+        </g>
+      }
+      <text x="151" y="548" text-anchor="middle" class="z-note">chaque capteur signe avec sa clé privée {{ sigAlg() }}</text>
+    </g>
+
+    <!-- ================= LIENS CAPTEURS → EDGE ================= -->
+    <g class="links" [class.dim]="dim('sensor') && dim('hs')">
+      @for (s of sensors; track s.id; let i = $index) {
+        <path [attr.d]="sensorPath(i)" class="link" [class.alert]="s.alert" marker-end="url(#arr)"/>
+      }
+    </g>
+    <!-- handshake -->
+    <g class="hs" [class.dim]="dim('hs')" (click)="setFocus('hs')">
+      <path d="M282,95 C330,60 400,60 440,104" class="hs-link" marker-end="url(#arr-g)"/>
+      <path d="M440,104 C400,74 330,74 282,100" class="hs-link back"/>
+      <rect x="292" y="16" width="160" height="40" rx="10" class="hs-box"/>
+      <text x="372" y="33" text-anchor="middle" class="hs-t">handshake {{ kemAlg() }}</text>
+      <text x="372" y="48" text-anchor="middle" class="hs-s">+ {{ sigAlg() }} · {{ relay() ? 'à CHAQUE transaction' : '1× / 100 tx' }}</text>
+      <!-- trame -->
+      <g transform="translate(300,236)">
+        <rect width="128" height="46" rx="9" class="frame"/>
+        <text x="64" y="17" text-anchor="middle" class="fr-t">trame chiffrée</text>
+        <text x="64" y="31" text-anchor="middle" class="fr-s">AES-256-GCM</text>
+        <text x="64" y="42" text-anchor="middle" class="fr-s">tx + σ {{ sigSize() }}</text>
+      </g>
+    </g>
+
+    <!-- ================= EDGE ================= -->
+    <g class="zone" [class.dim]="dim('edge')" (click)="setFocus('edge')">
+      <rect x="432" y="104" width="330" height="412" rx="18" fill="url(#edgeG)" filter="url(#sh)"/>
+      <g transform="translate(456,124)">
+        <rect width="34" height="34" rx="9" fill="#e08a3c"/>
+        <path d="M7 12h20M7 18h20M7 24h12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      </g>
+      <text x="502" y="138" class="e-title">EDGE · passerelle 6G</text>
+      <text x="502" y="155" class="e-sub">{{ relay() ? 'simple relais : déchiffre et transmet' : 'assiste : vérifie avant le registre' }}</text>
+      @for (st of edgeSteps(); track st.t; let i = $index) {
+        <g [attr.transform]="'translate(452,' + (176 + i * 64) + ')'" [class.off]="!st.on">
+          <rect width="290" height="52" rx="10" class="e-step"/>
+          <text x="14" y="22" class="es-t">{{ st.t }}</text>
+          <text x="14" y="40" class="es-s">{{ st.on ? st.s : 'désactivé dans B' }}</text>
+          @if (st.on) { <circle cx="272" cy="26" r="6" fill="#7fd1a6"/> }
+          @else { <path d="M266 20 l12 12 M278 20 l-12 12" stroke="#c9722b" stroke-width="2.2" stroke-linecap="round"/> }
+        </g>
+      }
+    </g>
+    <!-- rejet précoce -->
+    <g [class.dim]="dim('edge')" [class.ghost]="relay()">
+      <rect x="490" y="550" width="214" height="46" rx="12" class="rej"/>
+      <text x="597" y="570" text-anchor="middle" class="rej-t">✖ rejet précoce à l'edge</text>
+      <text x="597" y="586" text-anchor="middle" class="rej-s">bad_signature · replay_nonce</text>
+    </g>
+
+    <!-- attaquant -->
+    <g class="attacker" transform="translate(300,520)">
+      <title>Attaquant : glisse une transaction falsifiée juste avant la vraie (sans la clé privée)</title>
+      <circle cx="26" cy="26" r="24" fill="#f8e4e1" stroke="#b23b3b" stroke-width="1.6"/>
+      <path d="M14 30 q12 -18 24 0 v6 h-24z" fill="#b23b3b"/>
+      <rect x="17" y="22" width="18" height="5" rx="2" fill="#1f2a26"/>
+      <text x="26" y="66" text-anchor="middle" class="att-t">attaquant</text>
+      <text x="26" y="80" text-anchor="middle" class="att-s">pas de clé privée</text>
+    </g>
+    <path [attr.d]="relay() ? 'M352,540 C400,540 400,440 432,440' : 'M352,540 C400,540 400,470 432,470'" class="att-link" marker-end="url(#arr-r)"/>
+
+    <!-- ================= EDGE → REGISTRE ================= -->
+    <g [class.dim]="dim('edge') && dim('ledger')">
+      <path d="M762,310 L842,310" class="lot-link" marker-end="url(#arr-g)"/>
+      <text x="802" y="296" text-anchor="middle" class="lot-t">{{ relay() ? 'tx une à une' : 'lot ≤ 10 tx' }}</text>
+      <text x="802" y="332" text-anchor="middle" class="lot-s">liaison FIFO</text>
+    </g>
+
+    <!-- ================= REGISTRE ================= -->
+    <g class="zone" [class.dim]="dim('ledger')" (click)="setFocus('ledger')">
+      <rect x="842" y="40" width="338" height="520" rx="18" class="zone-bg ledger"/>
+      <text x="862" y="76" class="z-title">REGISTRE · blockchain</text>
+      <text x="862" y="94" class="z-sub">permissionnée · un seul objet Ledger</text>
+
+      <g transform="translate(862,108)">
+        <rect width="298" height="44" rx="10" fill="#fbeee0"/>
+        <circle cx="22" cy="17" r="7" fill="#c9722b"/><path d="M10 36 q12 -14 24 0" fill="#c9722b"/>
+        <text x="44" y="19" class="adm-t">Administrateur</text>
+        <text x="44" y="34" class="adm-s">enregistre les capteurs · signe chaque bloc</text>
+      </g>
+
+      <g transform="translate(862,164)">
+        <rect width="298" height="104" rx="10" class="reg"/>
+        <text x="12" y="20" class="reg-h">Registre des clés publiques</text>
+        @for (s of sensors.slice(0, 3); track s.id; let i = $index) {
+          <text x="12" [attr.y]="42 + i * 20" class="reg-r">{{ s.id }}</text>
+          <text x="104" [attr.y]="42 + i * 20" class="reg-r dim2">→ pk {{ sigAlg() }} · {{ pkSize() }}</text>
+        }
+      </g>
+
+      <g transform="translate(862,282)">
+        <rect width="298" height="58" rx="10" class="verify"/>
+        <text x="12" y="22" class="ver-t">✔ Revérifie seul chaque transaction</text>
+        <text x="12" y="42" class="ver-s">capteur enregistré · compteur n · signature</text>
+      </g>
+
+      <!-- chaîne de blocs -->
+      <text x="862" y="370" class="reg-h">Chaîne de blocs</text>
+      @for (b of [0, 1, 2]; track b) {
+        <g [attr.transform]="'translate(' + (862 + b * 104) + ',382)'">
+          <rect width="90" height="112" rx="10" class="block" [class.hot]="b === 2"/>
+          <text x="10" y="20" class="b-t">Bloc #{{ 70 + b }}</text>
+          <text x="10" y="40" class="b-s">préc. {{ ['9f3a', '4be1', 'c07d'][b] }}…</text>
+          <text x="10" y="56" class="b-s">Merkle {{ ['2d81', 'e6a0', '71fc'][b] }}…</text>
+          <text x="10" y="72" class="b-s">σ admin</text>
+          <text x="10" y="94" class="b-s strong">{{ b === 2 ? '⚠ alerte' : '≤ 50 tx' }}</text>
+        </g>
+        @if (b < 2) {
+          <path [attr.d]="'M' + (952 + b * 104) + ',438 h14'" class="chain" marker-end="url(#arr-g)"/>
+        }
+      }
+      <text x="862" y="514" class="z-note2">scellé : 50 tx · 250 ms · ou aussitôt après une alerte</text>
+    </g>
+    <g [class.ghost]="!relay()" [class.dim]="dim('ledger')">
+      <rect x="944" y="550" width="214" height="46" rx="12" class="rej"/>
+      <text x="1051" y="570" text-anchor="middle" class="rej-t">✖ rejet par le registre</text>
+      <text x="1051" y="586" text-anchor="middle" class="rej-s">{{ relay() ? 'seul contrôle dans B' : 'filet de sécurité' }}</text>
+    </g>
+
+    <!-- ================= PAQUETS ANIMÉS ================= -->
+    <g class="packets" pointer-events="none">
+      @for (s of sensors; track s.id; let i = $index) {
+        <circle r="6" [attr.fill]="s.alert ? '#e08a3c' : '#3f8a6c'" stroke="#fff" stroke-width="2">
+          <animateMotion [attr.dur]="s.alert ? '1.6s' : '3.2s'" repeatCount="indefinite" [attr.begin]="i * 0.7 + 's'" [attr.path]="sensorPath(i)"/>
+        </circle>
+      }
+      <g>
+        <rect x="-9" y="-6" width="18" height="12" rx="3" fill="#0e7f64" stroke="#fff" stroke-width="1.5"/>
+        <animateMotion dur="2.4s" repeatCount="indefinite" path="M762,310 L842,310"/>
+      </g>
+      <circle r="6" fill="#b23b3b" stroke="#fff" stroke-width="2">
+        <animateMotion dur="3.6s" repeatCount="indefinite"
+          [attr.path]="relay() ? 'M352,540 C400,540 400,440 432,440 L800,440 L800,320 L1051,320 L1051,550' : 'M352,540 C400,540 400,470 432,470 L597,470 L597,550'"/>
+      </circle>
+    </g>
+  </svg>
+  <div class="diag-legend">
+    <span><i class="dot" style="background:#3f8a6c"></i>transaction normale (telemetry)</span>
+    <span><i class="dot" style="background:#e08a3c"></i>alerte (prioritaire)</span>
+    <span><i class="dot" style="background:#b23b3b"></i>transaction falsifiée</span>
+    <span><i class="sq" style="background:#0e7f64"></i>lot de transactions vérifiées</span>
+    <span><i class="dash"></i>handshake (secret partagé + identités)</span>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-title">
+    <div><h3>Le trajet d'une transaction, en 10 étapes</h3>
+      <div class="sub">@if (relay()) { Dans B, les étapes 6 et 7 n'existent pas : le rejet a lieu à l'étape 8. }</div></div>
+  </div>
+  <ol class="steps">
+    @for (st of steps; track st.n) {
+      <li [class]="st.actor" [class.off]="st.onlyAC && relay()" [class.sel]="focus() === st.zone" (click)="setFocus(st.zone)">
+        <span class="n">{{ st.n }}</span>
+        <div>
+          <span class="actor">{{ st.actor }}</span>
+          <b>{{ st.title }}</b>
+          <p>{{ st.text }}</p>
+        </div>
+      </li>
+    }
+  </ol>
+</section>
+
+<section class="grid g2">
+  <article class="card">
+    <div class="card-title"><div><h3>Anatomie d'une transaction signée</h3><div class="sub">Ce que le capteur signe, puis chiffre</div></div></div>
+    <pre class="code"><span class="c">// transaction (alerte), compteur n = 42</span>
+&#123;
+  <span class="k">"d"</span>: <span class="s">"dev-0003"</span>,      <span class="c">// capteur</span>
+  <span class="k">"k"</span>: <span class="s">"alert"</span>,         <span class="c">// T &gt; 35 °C</span>
+  <span class="k">"n"</span>: <span class="v">42</span>,              <span class="c">// anti-rejeu</span>
+  <span class="k">"p"</span>: &#123; <span class="k">"T"</span>: <span class="v">36.4</span>, <span class="k">"H"</span>: <span class="v">41.0</span>, <span class="k">"al"</span>: <span class="v">true</span> &#125;,
+  <span class="k">"t"</span>: <span class="v">1734451200.341</span>
+&#125;
+<span class="c">// σ = Sign(clé privée, "PQ6G-TX1" ‖ tx)</span>
+<span class="sig">σ = e99b40149c4763bd…</span> <span class="c">({{ sigSize() }}, {{ sigAlg() }})</span></pre>
+    <ul class="facts">
+      <li><b>Clé privée</b> : créée par le capteur, ne le quitte jamais.</li>
+      <li><b>Clé publique</b> : inscrite dans le registre par l'administrateur.</li>
+      <li><b>Signature</b> : différente à chaque transaction ; un bit modifié ⇒ invalide.</li>
+      <li><b>Compteur n</b> : un n ≤ dernier accepté est refusé (rejeu).</li>
+    </ul>
+  </article>
+
+  <article class="card">
+    <div class="card-title"><div><h3>Pourquoi le post-quantique coûte plus cher</h3><div class="sub">Tailles des objets cryptographiques (octets)</div></div></div>
+    @for (r of [
+      { l: 'Signature', a: 64, p: 2420, an: 'ECDSA-P256', pn: 'ML-DSA-44' },
+      { l: 'Clé publique de signature', a: 65, p: 1312, an: 'ECDSA-P256', pn: 'ML-DSA-44' },
+      { l: 'Clé publique KEM', a: 65, p: 1184, an: 'ECDH-P256', pn: 'ML-KEM-768' },
+      { l: 'Chiffré KEM', a: 65, p: 1088, an: 'ECDH-P256', pn: 'ML-KEM-768' }
+    ]; track r.l) {
+      <div class="size">
+        <div class="size-h"><b>{{ r.l }}</b><span>× {{ (r.p / r.a).toFixed(0) }}</span></div>
+        <div class="bar-row"><span class="lab">{{ r.an }}</span><div class="bar"><i class="a" [style.width.%]="r.a / 24.2"></i></div><span class="v">{{ r.a }} o</span></div>
+        <div class="bar-row"><span class="lab">{{ r.pn }}</span><div class="bar"><i class="p" [style.width.%]="r.p / 24.2"></i></div><span class="v">{{ r.p.toLocaleString('fr-FR') }} o</span></div>
+      </div>
+    }
+    <p class="muted small">L'edge (scénario C) récupère une partie du coût : sessions réutilisées (pas de handshake par transaction),
+      rejet précoce des trames falsifiées, lots vers le registre.</p>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-title"><div><h3>Les attaques ciblées simulées</h3>
+    <div class="sub">L'attaquant ne peut pas créer de signature valide : il modifie, abîme ou rejoue. Critère : 0 falsification acceptée.</div></div></div>
+  <div class="att-grid">
+    @for (a of attacks; track a.k) {
+      <div class="att">
+        <code>{{ a.k }}</code>
+        <span class="cible">cible : {{ a.cible }}</span>
+        <p>{{ a.what }}</p>
+        <span class="chip critical">✖ rejetée : {{ a.why }}</span>
+      </div>
+    }
+  </div>
+</section>

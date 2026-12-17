@@ -73,7 +73,13 @@ SHORT = {"alert_first_accept_p50_ms": "Alerte→registre p50", "alert_first_acce
 
 
 def head(m):
-    return SHORT.get(m) or M[m][1].split(",")[0]
+    """Intitulé court d'une colonne : partie avant la virgule + statistique (p50 / p95 / …) pour lever l'ambiguïté."""
+    if m in SHORT:
+        return SHORT[m]
+    base, _, stat = M[m][1].partition(",")
+    stat = stat.strip()
+    stat = {"médiane": "p50", "95e percentile": "p95"}.get(stat, stat)
+    return f"{base} {stat}" if stat else base
 
 
 def load(path: str) -> List[dict]:
@@ -180,7 +186,8 @@ def table_generic(name, rows, keys_group, metrics, title, out_md, out_dir):
     out_md.append("| " + " | ".join(hdr) + " |")
     out_md.append("|" + "---|" * len(hdr))
     csv_rows = [hdr]
-    for k in sorted(g, key=lambda t: tuple(str(x) for x in t)):
+    # tri numérique pour les nombres (1, 10, 50, 200, 1000), alphabétique pour le texte (A, B, C, 6g_sim…)
+    for k in sorted(g, key=lambda t: tuple((0, x) if isinstance(x, float) else (1, str(x)) for x in t)):
         vals = [med(g[k], m) for m in metrics]
         out_md.append("| " + " | ".join(str(x) for x in k) + " | " + " | ".join(fmt(v, M[m][3]) for v, m in zip(vals, metrics)) + " |")
         csv_rows.append(list(k) + vals)
@@ -331,8 +338,7 @@ def main():
     if R["main"]:
         table_main(R["main"], md, a.dir); fig_main(R["main"], figs)
     table_generic("load", R["load"], ("label", "rate_scale"),
-                  ["offered_tps", "throughput_tps", "lat_accept_p95_ms", "edge_util", "ledger_util"][1:] if False else
-                  ["throughput_tps", "lat_accept_p95_ms", "edge_util", "ledger_util"],
+                  ["throughput_tps", "lat_accept_p95_ms", "edge_util", "ledger_util", "valid_reject_rate"],
                   "Montée en charge (rate_scale = multiplicateur de fréquence d'émission)", md, a.dir)
     fig_lines(R["load"], "rate_scale", "multiplicateur de charge",
               [("throughput_tps", "Débit validé (tx/s)"), ("lat_accept_p95_ms", "Latence p95 jusqu'au registre (ms)")],

@@ -1,0 +1,22 @@
+:host { display: block; > * + * { margin-top: 18px; } }
+.tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.kpi { display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  .lbl { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+  .val { font-size: 30px; font-weight: 700; color: var(--green-900); line-height: 1.15; font-variant-numeric: tabular-nums;
+    small { font-size: 14px; color: var(--ink-2); } &.good { color: var(--good); } }
+  .sub { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+  &.bad { border-color: var(--critical); } }
+.split { display: flex; gap: 2px; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 4px;
+  .e { background: var(--sc-c); } .l { background: var(--sc-b); } }
+.sec-grid { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+@media (max-width: 1200px) { .sec-grid { grid-template-columns: 1fr; } }
+.att { width: 100%; border-collapse: collapse; font-size: 12.5px;
+  th { text-align: left; color: var(--ink-2); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .n { text-align: right; font-variant-numeric: tabular-nums; }
+  code { color: var(--critical); font-weight: 600; } }
+.rs { font-size: 12.5px; color: var(--ink-2); margin: 16px 0 8px; }
+.reasons { display: flex; flex-wrap: wrap; gap: 8px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; input { min-width: 260px; } }
+
+.nw { white-space: nowrap; }

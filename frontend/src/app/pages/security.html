@@ -1,0 +1,99 @@
+<div class="page-head">
+  <span class="eyebrow">Sécurité · trace_run.py</span>
+  <h1>Chaque transaction, du capteur au bloc</h1>
+</div>
+
+<div class="tabs">
+  @for (k of ['A', 'B', 'C']; track k) {
+    <button [class.active]="sc() === k" (click)="sc.set($any(k))"><i class="sc-dot sc-{{ k }}"></i> {{ names[k] }}</button>
+  }
+</div>
+
+@if (error(); as e) {
+  <div class="empty">⚠ {{ e }} — lancez « Trace A/B/C » dans le <a routerLink="/laboratoire">Laboratoire</a>.</div>
+} @else if (trace(); as t) {
+  @let s = t.stats;
+  <section class="grid g4">
+    <article class="card kpi">
+      <span class="lbl">Transactions légitimes</span>
+      <span class="val">{{ s.legit }}</span>
+      <span class="sub">dont {{ s.alerts }} alertes · {{ s.committed }} écrites au registre</span>
+      @if (s.committed === s.legit) { <span class="chip good">✔ toutes écrites</span> } @else { <span class="chip critical">✖ {{ s.legit - s.committed }} perdues</span> }
+    </article>
+    <article class="card kpi">
+      <span class="lbl">Transactions falsifiées</span>
+      <span class="val">{{ s.forged }}</span>
+      <span class="sub">rejetées : {{ s.rejected_edge }} à l'edge · {{ s.rejected_ledger }} au registre</span>
+      <div class="split">
+        <i class="e" [style.flex]="s.rejected_edge || 0.0001"></i><i class="l" [style.flex]="s.rejected_ledger || 0.0001"></i>
+      </div>
+    </article>
+    <article class="card kpi" [class.bad]="s.forged_accepted > 0">
+      <span class="lbl">Falsifications ACCEPTÉES</span>
+      <span class="val" [class.good]="s.forged_accepted === 0">{{ s.forged_accepted }}</span>
+      <span class="sub">doit être 0</span>
+      @if (s.forged_accepted === 0) { <span class="chip good">✔ sécurité tenue</span> } @else { <span class="chip critical">✖ faille</span> }
+    </article>
+    <article class="card kpi">
+      <span class="lbl">Délai alerte → registre (médiane)</span>
+      <span class="val">{{ fmt(s.alert_accept_p50_ms) }} <small>ms</small></span>
+      <span class="sub">{{ s.blocks }} blocs scellés · {{ s.devices.length }} capteurs</span>
+    </article>
+  </section>
+
+  <section class="grid sec-grid">
+    <article class="card">
+      <div class="card-title">
+        <div><h3>Chronologie d'un capteur</h3></div>
+        <label class="field">Capteur
+          <select [ngModel]="device()" (ngModelChange)="device.set($event)">
+            @for (d of s.devices; track d) { <option [value]="d">{{ d }}</option> }
+          </select>
+        </label>
+      </div>
+      <app-timeline-chart [rows]="devRows()" />
+    </article>
+
+    <article class="card">
+      <div class="card-title"><div><h3>Attaques par type</h3></div></div>
+      <table class="att">
+        <thead><tr><th>Attaque</th><th class="n">Tentatives</th><th class="n">Edge</th><th class="n">Registre</th><th>Résultat</th></tr></thead>
+        <tbody>
+          @for (a of attackRows(); track a.k) {
+            <tr>
+              <td><code>{{ a.k }}</code></td>
+              <td class="n">{{ a.n }}</td><td class="n">{{ a.edge }}</td><td class="n">{{ a.ledger }}</td>
+              <td>@if (a.rejected === a.n) { <span class="chip good nw">✔ rejetées</span> } @else { <span class="chip critical">✖ {{ a.n - a.rejected }} acceptées</span> }</td>
+            </tr>
+          } @empty { <tr><td colspan="5" class="muted">aucune attaque</td></tr> }
+        </tbody>
+      </table>
+      <h4 class="rs">Raisons de rejet</h4>
+      <div class="reasons">
+        @for (r of s.reasons | keyvalue; track r.key) {
+          <span class="chip critical"><code>{{ r.key }}</code> × {{ r.value }}</span>
+        }
+      </div>
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <div><h3>Explorateur de transactions</h3><div class="sub">{{ t.file }}</div></div>
+      <div class="filters">
+        <input type="text" placeholder="Rechercher (capteur, signature, raison…)" [ngModel]="search()" (ngModelChange)="search.set($event)">
+        <select [ngModel]="kind()" (ngModelChange)="kind.set($event)">
+          <option value="">tous les types</option><option value="telemetry">telemetry</option>
+          <option value="alert">alert</option><option value="forged">forged</option>
+        </select>
+        <select [ngModel]="status()" (ngModelChange)="status.set($event)">
+          <option value="">tous les résultats</option><option value="committed">committed</option>
+          <option value="rejected_edge">rejected_edge</option><option value="rejected_ledger">rejected_ledger</option>
+        </select>
+      </div>
+    </div>
+    <app-data-table [columns]="t.columns" [rows]="filtered()" [maxHeight]="460" />
+  </section>
+} @else {
+  <div class="empty">Chargement de la trace…</div>
+}

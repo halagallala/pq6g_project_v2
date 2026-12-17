@@ -12,3 +12,6 @@ kyber-py>=1.0
 dilithium-py>=1.4
 # Option 3 (optionnelle, référence liboqs ; sous Windows exige CMake + Visual Studio Build Tools)
 # liboqs-python
+# --- tableau de bord (api/server.py) ---
+fastapi>=0.115
+uvicorn[standard]>=0.30

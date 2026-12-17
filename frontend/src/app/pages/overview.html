@@ -1,0 +1,142 @@
+<section class="hero">
+  <div class="hero-text">
+    <span class="eyebrow">Prototype de recherche · 6G-IoT</span>
+    <h1>Sécurité post-quantique d'une blockchain pour capteurs industriels</h1>
+    <p>
+      Des capteurs de température et d'humidité signent chaque mesure (ML-DSA), la chiffrent (AES-256-GCM, clé ML-KEM)
+      et l'envoient à l'edge, qui la vérifie et la transmet au registre. Une <b>alerte</b> part dès que T&nbsp;&gt;&nbsp;35&nbsp;°C.
+      On mesure le surcoût du post-quantique et ce que l'edge permet de récupérer.
+    </p>
+    <div class="hero-actions">
+      <a class="btn accent" routerLink="/architecture">Voir l'architecture →</a>
+      <a class="btn" routerLink="/laboratoire">Relancer les mesures</a>
+    </div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <svg viewBox="0 0 260 170">
+      <defs>
+        <linearGradient id="hg" x1="0" x2="1"><stop offset="0" stop-color="#cfe5d9"/><stop offset="1" stop-color="#f6dcc2"/></linearGradient>
+      </defs>
+      <path d="M40 85 C 90 40, 130 40, 130 85 S 190 130, 222 85" fill="none" stroke="url(#hg)" stroke-width="3" stroke-dasharray="6 6" class="flow"/>
+      <g transform="translate(14,62)"><rect width="48" height="48" rx="12" fill="#fff" stroke="#3f8a6c" stroke-width="2"/>
+        <path d="M24 10 v18 a6 6 0 1 0 6 0 V10 a3 3 0 0 0 -6 0" fill="none" stroke="#e08a3c" stroke-width="2.4" stroke-linecap="round" transform="translate(-3,2)"/></g>
+      <g transform="translate(104,58)"><rect width="56" height="56" rx="14" fill="#2f6b55"/>
+        <path d="M14 22h28M14 30h28M14 38h18" stroke="#cfe5d9" stroke-width="3" stroke-linecap="round"/></g>
+      <g transform="translate(200,62)">
+        <rect width="20" height="20" rx="4" fill="#0e7f64"/><rect x="26" width="20" height="20" rx="4" fill="#0e7f64" opacity=".75"/>
+        <rect y="26" width="20" height="20" rx="4" fill="#0e7f64" opacity=".55"/><rect x="26" y="26" width="20" height="20" rx="4" fill="#e08a3c"/></g>
+      <text x="38" y="132" text-anchor="middle" class="lbl">capteurs</text>
+      <text x="132" y="132" text-anchor="middle" class="lbl">edge</text>
+      <text x="222" y="132" text-anchor="middle" class="lbl">registre</text>
+    </svg>
+  </div>
+</section>
+
+<section class="grid g3 scen-cards">
+  @for (s of scenarios; track s.k) {
+    <article class="card scen" [style.--c]="colors[s.k]">
+      <header><span class="tag">{{ s.k }}</span><h3>{{ s.name }}</h3></header>
+      <div class="row"><span>Cryptographie</span><b>{{ s.crypto }}</b></div>
+      <div class="row"><span>Signature</span><b>{{ s.sig }}</b></div>
+      <p>{{ s.edge }}</p>
+    </article>
+  }
+</section>
+
+@if (error(); as e) {
+  <div class="empty">⚠ {{ e }}</div>
+} @else if (table()) {
+  @let k = kpis();
+  <section class="grid g4 kpis">
+    <article class="card kpi">
+      <span class="k-label">Délai alerte → registre (C)</span>
+      <span class="k-val">{{ fmt(k.alert?.C) }} <small>ms</small></span>
+      <span class="k-sub">B : {{ fmt(k.alert?.B) }} ms · A : {{ fmt(k.alert?.A) }} ms</span>
+      @if (k.alert) { <span class="chip good">▼ {{ pct(delta(k.alert.B, k.alert.C)!) }} vs B</span> }
+    </article>
+    <article class="card kpi">
+      <span class="k-label">Falsifications acceptées</span>
+      <span class="k-val good">{{ fmt(k.inv?.A) }} / {{ fmt(k.inv?.B) }} / {{ fmt(k.inv?.C) }}</span>
+      <span class="k-sub">{{ fmt(k.rej?.C) }} attaques ciblées sur {{ fmt(k.att?.C) }} rejetées</span>
+      @if (k.inv && k.inv.A + k.inv.B + k.inv.C === 0) { <span class="chip good">✔ aucune acceptée (A, B, C)</span> }
+      @else { <span class="chip critical">✖ falsification acceptée</span> }
+    </article>
+    <article class="card kpi">
+      <span class="k-label">Octets radio par transaction (C)</span>
+      <span class="k-val">{{ fmt(k.radio?.C) }} <small>o</small></span>
+      <span class="k-sub">B : {{ fmt(k.radio?.B) }} o · A : {{ fmt(k.radio?.A) }} o</span>
+      @if (k.radio) { <span class="chip good">▼ {{ pct(delta(k.radio.B, k.radio.C)!) }} vs B</span> }
+    </article>
+    <article class="card kpi">
+      <span class="k-label">Sessions ouvertes (C)</span>
+      <span class="k-val">{{ fmt(k.sess?.C) }}</span>
+      <span class="k-sub">B : {{ fmt(k.sess?.B) }} handshakes · A : {{ fmt(k.sess?.A) }}</span>
+      <span class="chip green">alertes livrées : {{ fmt((k.deliv?.C ?? 0) * 100) }} %</span>
+    </article>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <div><h3>Les quatre coûts clés, A / B / C</h3><div class="sub">Médiane de 5 répétitions · 40 capteurs · réseau 6g_sim</div></div>
+      <div class="legend">
+        <span><i class="sc-dot sc-A"></i>A · classique</span>
+        <span><i class="sc-dot sc-B"></i>B · PQ sans edge</span>
+        <span><i class="sc-dot sc-C"></i>C · PQ avec edge</span>
+      </div>
+    </div>
+    <div class="grid g4">
+      @for (m of minis(); track m.title) {
+        <div class="mini">
+          <h4>{{ m.title }}</h4>
+          <app-bar-chart [categories]="['']" [series]="m.series" [unit]="m.unit" [height]="190" [showLegend]="false" [ariaLabel]="m.title" />
+          <div class="mini-vals">
+            @for (s of m.series; track s.key) {
+              <span><i class="sc-dot" [style.background]="s.color"></i>{{ s.key }} <b>{{ fmt(s.values[0]) }}</b></span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-title">
+      <div>
+        <h3>Tableau principal et comparaisons</h3>
+        <div class="sub">A→C : coût de la migration post-quantique · B→C : apport réel de l'edge (vert = amélioration) · mis à jour le {{ updated() }}</div>
+      </div>
+      <a class="btn sm" routerLink="/experiences/main">Toutes les mesures brutes</a>
+    </div>
+    <div class="tbl-wrap">
+      <table class="main-tbl">
+        <thead>
+          <tr>
+            <th>Métrique</th><th>Unité</th>
+            <th class="num"><i class="sc-dot sc-A"></i> A</th>
+            <th class="num"><i class="sc-dot sc-B"></i> B</th>
+            <th class="num"><i class="sc-dot sc-C"></i> C</th>
+            <th class="num">A → C</th><th class="num">B → C</th>
+          </tr>
+        </thead>
+        @for (g of groups(); track g.title) {
+          <tbody>
+            <tr class="grp"><td colspan="7">{{ g.title }}</td></tr>
+            @for (m of g.items; track m.name) {
+              <tr>
+                <td class="name">{{ m.name }}</td>
+                <td class="unit">{{ m.unit }}</td>
+                <td class="num">{{ fmt(m.A) }}</td>
+                <td class="num">{{ fmt(m.B) }}</td>
+                <td class="num strong">{{ fmt(m.C) }}</td>
+                <td class="num"><span class="d {{ deltaClass(m, m.A, m.C) }}">{{ delta(m.A, m.C) === null ? '—' : pct(delta(m.A, m.C)!) }}</span></td>
+                <td class="num"><span class="d {{ deltaClass(m, m.B, m.C) }}">{{ delta(m.B, m.C) === null ? '—' : pct(delta(m.B, m.C)!) }}</span></td>
+              </tr>
+            }
+          </tbody>
+        }
+      </table>
+    </div>
+  </section>
+} @else {
+  <div class="empty">Chargement des résultats…</div>
+}

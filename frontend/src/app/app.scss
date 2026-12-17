@@ -1,0 +1,36 @@
+:host { display: block; height: 100vh; }
+.shell { display: grid; grid-template-columns: 248px 1fr; height: 100vh; transition: grid-template-columns .2s; }
+.shell.collapsed { grid-template-columns: 68px 1fr; }
+
+.side {
+  background: linear-gradient(180deg, var(--green-900), var(--green-800));
+  color: #dbe9e1; display: flex; flex-direction: column; padding: 16px 10px; overflow: hidden;
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; text-decoration: none; color: #fff;
+  b { display: block; font-size: 17px; letter-spacing: .02em; }
+  small { display: block; color: #9fbcae; font-size: 11px; white-space: nowrap; }
+}
+.logo { width: 34px; height: 34px; flex: none; }
+nav { display: flex; flex-direction: column; gap: 2px; }
+nav a {
+  display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; color: #c4d8cd;
+  text-decoration: none; font-weight: 550; white-space: nowrap; border-left: 3px solid transparent;
+  &:hover { background: rgba(255,255,255,.06); color: #fff; }
+  &.active { background: rgba(224,138,60,.14); color: #fff; border-left-color: var(--orange-500); }
+}
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
+.scen { font-size: 12px; color: #b5cbbf; display: flex; flex-direction: column; gap: 5px; padding: 12px;
+  background: rgba(0,0,0,.15); border-radius: 10px;
+  div { display: flex; align-items: center; gap: 8px; } }
+.collapse { background: none; border: 1px solid rgba(255,255,255,.12); color: #b5cbbf; border-radius: 8px; padding: 6px; cursor: pointer; font: inherit; font-size: 12px;
+  &:hover { color: #fff; border-color: rgba(255,255,255,.3); } }
+
+.main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
+.top {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex: none;
+  padding: 12px 28px; background: rgba(255,255,255,.7); backdrop-filter: blur(6px); border-bottom: 1px solid var(--border);
+}
+.crumbs { color: var(--ink-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.content { flex: 1; overflow: auto; padding: 26px 28px 40px; }

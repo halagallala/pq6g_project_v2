@@ -251,7 +251,7 @@ python trace_run.py
 | `status`, `reason` | `committed` (dans un bloc), `rejected_edge` ou `rejected_ledger`, et la raison |
 | `t_edge_ms`, `t_accept_ms`, `t_commit_ms` | délais depuis la mesure : edge, acceptation par le registre, bloc scellé |
 
-Le **délai de l'alerte** est `t_commit_ms` d'une ligne `alert`.
+Le **délai de l'alerte** est `t_accept_ms` (acceptée par le registre) ou `t_commit_ms` (bloc scellé) d'une ligne `alert`.
 Pour vérifier : toutes les lignes `forged` doivent être `rejected_*` ; toutes les lignes légitimes `committed`.
 
 ## 12. Où lire les résultats pour chaque objectif de l'article
@@ -283,7 +283,30 @@ Les octets par transaction dépendent de l'expérience (durée, nombre de capteu
   Sa fausse trame passe avant la vraie sur la liaison du capteur, ce qui retarde l'alerte d'environ 1 ms : c'est un choix de modélisation prudent.
   Ses octets et son CPU ne sont pas comptés dans le coût du capteur.
 * **Réseau** : modèle (latence, débit, perte par paquet, MTU) sans contention radio ni duty-cycle LoRa ; liaison edge ↔ registre filaire et de confiance ;
-  un seul nœud de registre (option `validators`) ; consensus non simulé.
+  un seul nœud de registre (l'option `validators`, revérification par des validateurs supplémentaires, n'est utilisée par aucune expérience) ; consensus non simulé.
 * **Choix de conception** : en B, pas de réutilisation de session, de cache, de pré-vérification ni de lots ; en C, tout est actif.
   Le délai de lot (20 ms) ajoute de la latence à faible charge : c'est un résultat, pas un défaut (voir `C-lots`).
 * ML-DSA est utilisé sans « contexte » FIPS 204 ; la séparation de domaine se fait par préfixe (`PQ6G-TX1`, `PQ6G-HS1`…).
+
+## 14. Tableau de bord (interface Angular + API)
+
+Une interface web affiche tous les résultats (tableau principal, 10 expériences, traces, primitives, figures),
+un **schéma animé de l'architecture** (capteurs → edge → registre, handshake, signature, attaquant) et une
+**console en direct** en bas de page (sortie des scripts, requêtes API, problèmes), comme le terminal de VS Code.
+
+| Élément | Rôle |
+|---|---|
+| `api/server.py` | API FastAPI : lit `results/`, lance les scripts du projet (liste blanche, sans shell), diffuse leur sortie (SSE) |
+| `frontend/` | application Angular (thème vert sauge / orange doux), graphiques SVG interactifs |
+| `start_dashboard.sh` | démarre l'API (port 8000) et le frontend (port 4200) |
+
+Première fois : `pip install -r requirements.txt` (ajoute FastAPI et Uvicorn) et Node.js ≥ 20 dans WSL
+(installé ici dans `~/.local/node`). Puis :
+```
+./start_dashboard.sh          # ouvrir http://localhost:4200
+```
+Ou séparément : `uvicorn api.server:app --port 8000` et `cd frontend && npx ng serve`.
+
+Pages : Vue d'ensemble · Architecture · Expériences · Sécurité & traces · Cryptographie · Laboratoire (les figures PNG sont dans l'onglet « Figure de l'article » de chaque expérience).
+Dans la console : `help`, `run trace devices=10 network=nb_iot`, `run tests`, `stop`, `jobs`, `clear` (Tab complète, ↑/↓ historique).
+Les pages se rechargent seules quand une commande qui régénère des résultats se termine.

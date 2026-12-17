@@ -1,0 +1,86 @@
+<div class="page-head">
+  <span class="eyebrow">Expériences · run_benchmark.py + analyze.py</span>
+  <h1>{{ exp()?.title ?? titles[name()] }}</h1>
+  @if (intro()) { <p>{{ intro() }}</p> }
+</div>
+
+<nav class="tabs exp-tabs">
+  @for (k of order; track k) {
+    <a [routerLink]="['/experiences', k]" [class.active]="k === name()">{{ titles[k] }}</a>
+  }
+</nav>
+
+@if (error(); as e) {
+  <div class="empty">⚠ {{ e }}<br><span class="small">Lancez la campagne depuis le <a routerLink="/laboratoire">Laboratoire</a>.</span></div>
+} @else if (exp(); as e) {
+  <div class="keys-head">
+    <h2>Mesures clés</h2>
+    @if (cfg().kind !== 'hbar') {
+      <div class="legend">
+        @for (s of scenarioLegend(); track s.name) { <span><i class="sc-dot" [style.background]="s.color"></i>{{ s.name }}</span> }
+      </div>
+    } @else if (hbarLegend().length) {
+      <div class="legend">
+        @for (s of hbarLegend(); track s.name) { <span><i class="sc-dot" [style.background]="s.color"></i>{{ s.name }}</span> }
+      </div>
+    }
+  </div>
+
+  <div class="grid" [class.g3]="cfg().kind === 'main'" [class.g2]="cfg().kind !== 'main'">
+    @for (p of panels(); track p.m) {
+      <section class="card panel">
+        <div class="panel-head">
+          <div>
+            <h3>{{ p.m }}</h3>
+            <div class="sub">{{ p.why }}@if (p.unit) { · {{ p.unit }} }</div>
+          </div>
+          @if (cfg().kind === 'bar' || cfg().kind === 'line') {
+            <label class="chk"><input type="checkbox" [ngModel]="isLog(p)" (ngModelChange)="setLog(p.m, $event)"> log</label>
+          }
+        </div>
+        @switch (cfg().kind) {
+          @case ('bar') {
+            <app-bar-chart [categories]="p.bar!.categories" [series]="p.bar!.series" [unit]="p.unit" [height]="280" [logY]="isLog(p)" [showLegend]="false" [ariaLabel]="p.m" />
+          }
+          @case ('line') {
+            <app-line-chart [series]="p.lines" [unit]="p.unit" [xLabel]="cfg().xLabel ?? ''" [logX]="!!cfg().logX" [logY]="isLog(p)" [height]="280" [showLegend]="false" [ariaLabel]="p.m" />
+          }
+          @case ('hbar') {
+            <app-hbar-chart [rows]="p.hbars" [unit]="p.unit" [labelWidth]="name() === 'kem_sig' ? 170 : 110" [ariaLabel]="p.m" />
+          }
+          @case ('main') {
+            <app-bar-chart [categories]="['']" [series]="p.main" [unit]="p.unit" [height]="190" [showLegend]="false" [ariaLabel]="p.m" />
+            <div class="main-vals">
+              @for (s of p.main; track s.key) {
+                <div><i class="sc-dot" [style.background]="s.color"></i>{{ s.key }}<b>{{ fmt(s.values[0]) }}</b></div>
+              }
+            </div>
+          }
+        }
+      </section>
+    }
+  </div>
+
+  <section class="card">
+    <div class="card-title">
+      <div class="tabs inner">
+        <button [class.active]="view() === 'table'" (click)="view.set('table')">Tableau complet (médianes)</button>
+        <button [class.active]="view() === 'raw'" (click)="showRaw()">Données brutes (chaque exécution)</button>
+        <button [class.active]="view() === 'fig'" (click)="view.set('fig')">Figure de l'article</button>
+      </div>
+      <span class="small muted">mis à jour le {{ e.table.mtime * 1000 | date: 'dd/MM/yyyy HH:mm' }}</span>
+    </div>
+    @switch (view()) {
+      @case ('table') { <app-data-table [columns]="e.table.columns" [rows]="e.table.rows" /> }
+      @case ('raw') {
+        @if (raw(); as r) { <app-data-table [columns]="r.columns" [rows]="r.rows" [maxHeight]="480" /> }
+        @else { <div class="empty">Chargement…</div> }
+      }
+      @case ('fig') {
+        <figure class="fig"><img [src]="figUrl()" [alt]="'Figure ' + e.fig" loading="lazy"><figcaption>results/figs/{{ e.fig }}</figcaption></figure>
+      }
+    }
+  </section>
+} @else {
+  <div class="empty">Chargement de l'expérience…</div>
+}
